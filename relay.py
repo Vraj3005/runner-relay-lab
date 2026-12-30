@@ -97,7 +97,7 @@ def wait_for(phase):
         time.sleep(2)
     raise TimeoutError(phase)
 
-def record(start, first, last):
+def record(start, first, last, stream=None):
     # A shared synthetic clock, not a network feed. Detect local scheduling lag.
     rows=[]
     lag=0
@@ -106,6 +106,7 @@ def record(start, first, last):
         time.sleep(max(0,due-time.time()))
         lag=max(lag,time.time()-due)
         rows.append(tick(i))
+        if stream is not None: stream.put(rows[-1])
     print('sampled',first,last,'max scheduling lag ms',round(lag*1000,2),flush=True)
     return rows
 
@@ -132,14 +133,22 @@ def run(role):
         check(time.time()<start+400/RATE,'standby late')
         from concurrent.futures import ThreadPoolExecutor
         pool=ThreadPoolExecutor(max_workers=1)
-        samples=pool.submit(record,start,401,N)
+        from queue import Queue
+        stream=Queue()
+        samples=pool.submit(record,start,401,N,stream)
         row,sha=wait_for('offer')
         s=row['state']
         check(s['positions']['long']['stop']==9970 and s['positions']['short']['stop']==10100,'stop lost')
         s=transfer(s,('a',1,CUT),True)
         sha=save(dict(phase='claimed',state=s),sha)
         print('claim completed at simulated tick',int((time.time()-start)*RATE))
-        s=apply(s,'b',2,samples.result())
+        for i in range(401,N+1):
+            quote=stream.get(timeout=5)
+            count=len(s['events'])
+            s=apply(s,'b',2,[quote])
+            if len(s['events'])>count:
+                print('stop',i,'processing delay ms',round((time.time()-start-i/RATE)*1000,1))
+        samples.result()
         pool.shutdown()
         verify(s)
         save(dict(phase='done',state=s),sha)

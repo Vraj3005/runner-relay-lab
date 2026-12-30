@@ -14,3 +14,8 @@ with an uninterrupted reference. The lab branch retains the artificial trace.
 This tests synthetic sequence handling and buffered exits, not lossless transport,
 real fill latency, failover availability or continuous operation. File revisions
 are cooperative coordination for a test, not a production database or security boundary.
+
+The separate optional overlap workflow samples public EURUSD quotes for 45 seconds
+on two runners, passing timestamps and fingerprints to a comparison job. It prints
+aggregate agreement only. A successful job means the comparison ran, not that
+the streams were identical. No keys, trading logic or orders are used.

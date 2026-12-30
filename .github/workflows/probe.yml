@@ -1,0 +1,39 @@
+name: Brief public feed overlap check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  left:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      data: ${{ steps.sample.outputs.data }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: sample
+        run: node probe.mjs
+  right:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      data: ${{ steps.sample.outputs.data }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: sample
+        run: node probe.mjs
+  compare:
+    needs: [left, right]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 compare.py
+        env:
+          LEFT: ${{ needs.left.outputs.data }}
+          RIGHT: ${{ needs.right.outputs.data }}
