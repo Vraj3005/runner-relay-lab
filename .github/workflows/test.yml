@@ -1,0 +1,38 @@
+name: Finite handoff test
+on: workflow_dispatch
+permissions:
+  contents: write
+env:
+  BRANCH: lab-${{ github.run_id }}-${{ github.run_attempt }}
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Create isolated test branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$GITHUB_SHA" --silent
+  worker:
+    needs: prepare
+    strategy:
+      fail-fast: true
+      matrix:
+        role: [a, b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load public test files at dispatched commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in relay.py test_relay.py; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > "$file"
+          done
+      - run: python3 -B test_relay.py -v
+      - name: Handoff
+        env:
+          ROLE: ${{ matrix.role }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -Bu relay.py
